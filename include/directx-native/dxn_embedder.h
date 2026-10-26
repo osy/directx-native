@@ -53,6 +53,16 @@ typedef uint32_t (*PFN_dxn_native_abi_version)(void);
     __attribute__((visibility("default"))) uint32_t                        \
     prefix##native_abi_version(void) { return DXN_ABI_VERSION; }
 
+/* Which program's workload this process hosts, so the backend's
+ * per-application profiles match that program and not the embedder.
+ * `path` is the program's Windows path or bare file name, UTF-8
+ * ("C:\\Games\\x.exe" or "x.exe"); NULL or "" restores the backend's own
+ * notion.  Backends pick a profile once per process, so call it before the
+ * first factory or device is created.  Returns 0, or a negative error.
+ * Optional. */
+#define DXN_SYM_SET_EXECUTABLE_PATH "set_executable_path"
+typedef int32_t (*PFN_dxn_set_executable_path)(const char *path);
+
 /* -- Events (macOS) ---------------------------------------------------- */
 /* The backend's event HANDLEs (dxn_event.h): the embedder creates them
  * through the backend's exports, passes them wherever the backend's D3D APIs
