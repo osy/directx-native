@@ -127,6 +127,47 @@ typedef int32_t (*PFN_dxn_d3d11_buffer_bind_external_fd)(
 typedef int (*PFN_dxn_d3d11_buffer_external_cookie)(
     void *d3d11_buffer, const void *mapped_ptr, uint32_t *out_cookie);
 
+/* -- A blit on a D3D11 context ------------------------------------------ */
+/* Copy src_rect of one subresource onto dst_rect of another: scaled when
+ * the rectangles differ in size, converted when the formats differ, and
+ * turned by `rotation`.  What a presenter needs of a back end, without the
+ * shaders and the pipeline state of its own that a draw would take: the
+ * D3D11 state bound on the context is as it was when the call returns.
+ *
+ * d3d11_context is the device's immediate ID3D11DeviceContext.  Both
+ * resources are 2D colour textures of its device; the destination is
+ * single-sampled, a multisampled source is resolved.  A NULL rectangle is
+ * the whole subresource.  filter is DXN_BLT_FILTER_POINT or _LINEAR.
+ *
+ * rotation is a DXGI_MODE_ROTATION, the orientation of the display the
+ * destination is shown on, and the picture is turned as that display's
+ * pictures are (DEVMODE.dmDisplayOrientation: measured counter-clockwise):
+ *   0 UNSPECIFIED, 1 IDENTITY  as it is;
+ *   2 ROTATE90   a quarter turn counter-clockwise: the source's top left
+ *                corner at the destination's bottom left, its top edge up
+ *                the destination's left edge;
+ *   3 ROTATE180  a half turn;
+ *   4 ROTATE270  a quarter turn clockwise: the source's top left corner at
+ *                the destination's top right.
+ * src_rect is in the source's own coordinates, before the turn; dst_rect is
+ * where the turned picture goes.
+ *
+ * Returns an HRESULT: E_INVALIDARG for what is outside this contract.
+ * Optional: when a backend does not export it, the embedder draws the blit
+ * itself. */
+typedef struct dxn_rect {
+    int32_t left, top, right, bottom;
+} dxn_rect;
+
+#define DXN_BLT_FILTER_POINT  0u
+#define DXN_BLT_FILTER_LINEAR 1u
+
+#define DXN_SYM_D3D11_CONTEXT_BLT "d3d11_context_blt"
+typedef int32_t (*PFN_dxn_d3d11_context_blt)(
+    void *d3d11_context, void *dst_resource, uint32_t dst_subresource,
+    const dxn_rect *dst_rect, void *src_resource, uint32_t src_subresource,
+    const dxn_rect *src_rect, uint32_t filter, uint32_t rotation);
+
 #ifdef __cplusplus
 }
 #endif
