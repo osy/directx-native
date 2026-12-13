@@ -168,6 +168,46 @@ typedef int32_t (*PFN_dxn_d3d11_context_blt)(
     const dxn_rect *dst_rect, void *src_resource, uint32_t src_subresource,
     const dxn_rect *src_rect, uint32_t filter, uint32_t rotation);
 
+/* -- A CPU signal of a D3D11 fence --------------------------------------- */
+/* Raise d3d11_fence (an ID3D11Fence of the backend's) to `value` from the
+ * CPU, as ID3D12Fence::Signal does a D3D12 fence: GPU work which an
+ * ID3D11DeviceContext4::Wait holds for that value goes on, and
+ * GetCompletedValue / SetEventOnCompletion see it.  D3D11 itself has no
+ * such call, and a Signal queued on a context runs behind whatever that
+ * context holds.  Safe from any thread.
+ *
+ * A raise never lowers the fence.  The backend serializes the raises of a
+ * fence, so that two at once leave it at the higher value; a value at or
+ * below the fence's changes nothing.  A GPU signal of the fence which
+ * lands while a raise is under way is not covered where the fence's own
+ * value can go down (D3DMetal: the raise reads, then sets, and the set can
+ * undo such a signal): an embedder does not raise a fence a context also
+ * signals.
+ *
+ * The value is clamped to what the backend can represent: where it cannot
+ * move the fence that far (a Vulkan timeline semaphore moves by at most
+ * maxTimelineSemaphoreValueDifference), it raises the fence as far as it
+ * can and returns S_FALSE.
+ *
+ * A GPU signal of the fence which a context has queued (Signal) and which
+ * has not run is a raise to its value too.  Where the backend's API
+ * forbids a CPU signal at or past a pending GPU signal (Vulkan), a raise
+ * while one is pending may leave the fence alone and return S_FALSE; the
+ * GPU signal raises the fence when it runs.  Otherwise (Metal) the raise
+ * takes effect at once.  Either way a GPU signal which runs after a raise
+ * and names a value at or below the fence's leaves the fence where it is.
+ *
+ * Returns an HRESULT: S_OK when the fence is at or above `value` (raised,
+ * or there already); S_FALSE when it may still be below it (clamped, or
+ * behind a pending GPU signal), which an embedder must not count as a
+ * raise to `value` and may ask again later; E_INVALIDARG for NULL or for
+ * a fence the backend cannot raise so (one it has no signal for).
+ * Optional: an embedder without it must not hold D3D11 work behind a
+ * fence only it would release. */
+#define DXN_SYM_D3D11_FENCE_SIGNAL "d3d11_fence_signal"
+typedef int32_t (*PFN_dxn_d3d11_fence_signal)(void *d3d11_fence,
+                                              uint64_t value);
+
 #ifdef __cplusplus
 }
 #endif
