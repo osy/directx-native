@@ -310,8 +310,14 @@ dxn_event_wait(void *handle, uint64_t timeout_ns)
         return DXN_WAIT_FAILED;
 
     uint64_t deadline = 0;
-    if (timeout_ns != DXN_WAIT_INFINITE)
-        deadline = clock_gettime_nsec_np(CLOCK_MONOTONIC) + timeout_ns;
+    if (timeout_ns != DXN_WAIT_INFINITE) {
+        const uint64_t start = clock_gettime_nsec_np(CLOCK_MONOTONIC);
+        /* A timeout past the clock's range is no deadline at all. */
+        if (timeout_ns > UINT64_MAX - start)
+            timeout_ns = DXN_WAIT_INFINITE;
+        else
+            deadline = start + timeout_ns;
+    }
 
     for (;;) {
         struct timespec ts;

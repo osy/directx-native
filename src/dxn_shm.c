@@ -16,6 +16,10 @@ uint64_t
 dxn_shm_page_align(uint64_t n)
 {
     const uint64_t page = (uint64_t)dxn_shm_page_size();
+    /* Within a page of the top: the largest page multiple, which no object
+     * or mapping can have, rather than a wrap to a small size. */
+    if (n > UINT64_MAX - (page - 1))
+        return UINT64_MAX & ~(page - 1);
     return (n + page - 1) & ~(page - 1);
 }
 

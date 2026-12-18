@@ -27,6 +27,9 @@ main(void)
     CHECK(dxn_shm_page_align(1) == page);
     CHECK(dxn_shm_page_align(page) == page);
     CHECK(dxn_shm_page_align(page + 1) == 2 * page);
+    /* Near the top it saturates instead of wrapping to a small size. */
+    CHECK(dxn_shm_page_align(UINT64_MAX - 1) == (UINT64_MAX & ~((uint64_t)page - 1)));
+
 
     const uint64_t size = 3 * page;
     int fd = dxn_shm_create(size);

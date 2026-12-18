@@ -212,9 +212,33 @@ test_non_events(void)
     dxn_set_log_callback(NULL, NULL);
 }
 
+static void *
+signal_later(void *e)
+{
+    usleep(50 * 1000);
+    dxn_event_signal(e);
+    return NULL;
+}
+
+/* A finite timeout past the clock's range waits like an infinite one
+ * (before: its deadline wrapped into the past and the wait timed out at
+ * once). */
+static void
+test_huge_timeout(void)
+{
+    void *e = dxn_event_create(1, 0);
+    CHECK(e);
+    pthread_t t;
+    CHECK(pthread_create(&t, NULL, signal_later, e) == 0);
+    CHECK(dxn_event_wait(e, UINT64_MAX - 1) == DXN_WAIT_SIGNALED);
+    pthread_join(t, NULL);
+    dxn_event_close(e);
+}
+
 int
 main(void)
 {
+    test_huge_timeout();
     test_manual_reset();
     test_auto_reset();
     test_auto_reset_wakes_one();
