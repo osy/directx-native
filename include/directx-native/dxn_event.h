@@ -62,7 +62,8 @@ void dxn_event_signal(void *handle);
 void dxn_event_clear(void *handle);
 
 /* CloseHandle.  The core lives until its last handle is closed; fds
- * returned by dxn_event_dup_fd survive the close. */
+ * returned by dxn_event_dup_fd stay open, but read EOF from then on (see
+ * dxn_event_dup_fd). */
 void dxn_event_close(void *handle);
 
 /* DuplicateHandle: a second, independent HANDLE onto the same event.  Use it
@@ -75,7 +76,12 @@ void *dxn_event_duplicate(void *handle);
  * event is signaled, and is passable across processes.  -1 on failure or a
  * non-event handle.  Auto-reset caveat: a dxn_event_wait that consumes the
  * signal also clears the fd; a poller that only observes it does not
- * consume it. */
+ * consume it.  Once the event's last handle (duplicates included) is
+ * closed, the fd reads EOF: it polls readable (POLLIN | POLLHUP) for good,
+ * whatever the event's state was, and read(2) returns 0 once the bytes a
+ * signal left in it, if any, are read.  A poller cannot tell that from a
+ * signal by POLLIN alone, so whoever needs the fd to mean "signaled" keeps
+ * a handle open for as long as it is polled. */
 int dxn_event_dup_fd(void *handle);
 
 /* WaitForSingleObject with a nanosecond timeout (DXN_WAIT_INFINITE for no
